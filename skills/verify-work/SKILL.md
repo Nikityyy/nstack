@@ -1,5 +1,5 @@
 ---
-name: verify-real-path
+name: verify-work
 description: Verify a user-facing change, a reported runtime failure, or a fix tied to a specific build, device, editor, or CI environment. Use when the path the user relies on can behave differently from a demo, static check, or local substitute.
 ---
 

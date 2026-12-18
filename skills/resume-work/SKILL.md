@@ -1,5 +1,5 @@
 ---
-name: resume-live-work
+name: resume-work
 description: Recover the active task and any running job after a cold pickup, provider change, interruption, or planned pause. Use when the next action depends on live state or on decisions made outside the current context.
 ---
 

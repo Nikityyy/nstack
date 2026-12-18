@@ -71,14 +71,18 @@ def skill_changes(folder, sources):
     return add, remove
 
 
-def rule_contents(path):
+def rule_line(imports):
+    """Claude Code imports the rules (`@path`), so they are in context from the start of every session.
+    Other providers get a pointer to read them."""
+    if imports:
+        return "@" + RULES.as_posix().replace(" ", "\\ ")
+    return f"Read and follow the nstack working rules at `{RULES.as_posix()}` when starting a task."
+
+
+def rule_contents(path, imports=False):
     current = path.read_bytes().decode("utf-8") if path.exists() else ""
     newline = "\r\n" if "\r\n" in current else "\n"
-    block = newline.join((
-        START,
-        f"Read and follow the nstack working rules at `{RULES.as_posix()}` when starting a task.",
-        END,
-    ))
+    block = newline.join((START, rule_line(imports), END))
     if START in current or END in current:
         if current.count(START) != 1 or current.count(END) != 1 or current.index(START) > current.index(END):
             raise ValueError(f"Unmatched or repeated nstack markers in {path}.")
@@ -119,11 +123,11 @@ def main():
     profiles = [(home, "AGENTS.md") for home in args.codex]
     profiles.extend((home, "CLAUDE.md") for home in args.claude)
     folders = {path.expanduser().resolve() for path in args.skills_dir}
-    rule_files = {path.expanduser().resolve() for path in args.rules_file}
+    rule_files = {path.expanduser().resolve(): False for path in args.rules_file}
     for home, rule_name in profiles:
         root = home.expanduser().resolve()
         folders.add((root / "skills").resolve())
-        rule_files.add((root / rule_name).resolve())
+        rule_files[(root / rule_name).resolve()] = rule_name == "CLAUDE.md"
     if not folders and not rule_files:
         parser.error("choose at least one profile or destination")
 
@@ -132,7 +136,7 @@ def main():
         if not sources or not RULES.is_file():
             raise ValueError(f"Incomplete nstack checkout at {ROOT}.")
         changes = {folder: skill_changes(folder, sources) for folder in sorted(folders)}
-        rules = {path: rule_contents(path) for path in sorted(rule_files)}
+        rules = {path: rule_contents(path, rule_files[path]) for path in sorted(rule_files)}
 
         for folder, (add, remove) in changes.items():
             folder.mkdir(parents=True, exist_ok=True)
@@ -144,7 +148,7 @@ def main():
         for path, contents in rules.items():
             if contents is not None:
                 write_rules(path, contents)
-            print(f"Working rules referenced from {path}")
+            print(f"Working rules {'imported into' if rule_files[path] else 'referenced from'} {path}")
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"nstack: {error}\n")
 
