@@ -10,7 +10,7 @@ a machine.
 | `stop-slop` | "stop slop" (automatic for docs) | Writes text that doesn't read as AI and learns from your rewrites. |
 | `verify-work` | (automatic) | Checks a fix on the build, device or editor you actually use. |
 | `resume-work` | "resume" | Picks a task back up after a pause and checks what's really running first. |
-| `dev-tunnel` | "test it on my phone" | Puts your local dev server at your private https address. Only works on my machine. |
+| `dev-tunnel` | "test it on my phone" | Puts your local dev server at your private https address. Only works on my machines. |
 
 ## Working rules
 
@@ -26,6 +26,10 @@ Install nstack from https://github.com/Nikityyy/nstack for every enabled provide
 ```
 
 One install serves every account on that machine. Run the same request in each linked environment that runs its own agents.
+
+### My own new PC
+
+[NEW-PC.md](NEW-PC.md) also covers the Cloudflare login and certificate for `dev-tunnel`.
 
 ### Updates
 

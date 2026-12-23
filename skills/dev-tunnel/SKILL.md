@@ -9,9 +9,9 @@ description: Put the local dev server at the owner's private https address (dev.
 
 ## Who can run it
 
-The skill is public, but the address is not. Starting the tunnel needs the credentials in `~/.dev-tunnel` (`DEV_TUNNEL_HOME`), and they exist only on the owner's machine. The script also refuses unless a request without a login is redirected to the Access sign-in, both before the tunnel starts and once it is up.
+The skill is public, but the address is not. Starting the tunnel needs the credentials in `~/.dev-tunnel` (`DEV_TUNNEL_HOME`), and they exist only on the owner's machines. The script also refuses unless a request without a login is redirected to the Access sign-in, both before the tunnel starts and once it is up.
 
-If `check` refuses with "No tunnel credentials", stop and say so. Do not log in to Cloudflare, create a tunnel, write the files yourself, or ask for credentials. Never put the owner's email, tunnel id or credentials into this repository.
+If `check` refuses with "No tunnel credentials", stop and say so. If the user says this is their own new PC, follow [New PC](#new-pc). Do not log in to Cloudflare, create a tunnel, write the files by hand, or ask for credentials. Never put the owner's email, tunnel id or credentials into this repository.
 
 ## Run it
 
@@ -34,7 +34,16 @@ Use Python 3.10+ on the machine that holds `~/.dev-tunnel`. On the owner's Windo
 - Put the link in your final reply. Mention the tunnel's state there too, for example "still running, ask me to stop it".
 - When the owner tests on a real device, ask what they see or for a screenshot. Browser preview on this machine does not show the phone's behaviour.
 
-## Setup, once per owner
+## New PC
+
+Only when the owner asks to set up the tunnel on this machine. The tunnel already exists, so do not create another one. The owner's guide is [NEW-PC.md](../../NEW-PC.md).
+
+1. Install cloudflared if it is missing.
+2. The owner runs `cloudflared tunnel login` and picks the domain in the browser. Wait until they say it is done.
+3. Run `python <skill dir>/dev_tunnel.py setup dev.nikitaberger.com`. It moves the certificate to `~/.dev-tunnel`, fetches the credentials of the tunnel named `dev`, and runs `check`. Never print the files it writes.
+4. Continue on `ok:`. Report anything else as printed.
+
+## First tunnel, once per owner
 
 1. Install cloudflared, run `cloudflared tunnel login` and pick the domain.
 2. Move `~/.cloudflared/cert.pem` to `~/.dev-tunnel/cert.pem`. The default folder would be picked up by other cloudflared runs, such as T3 Code's own tunnel.

@@ -1,6 +1,7 @@
 """Expose a local dev server at the owner's private tunnel address, and stop it again.
 
-usage: python dev_tunnel.py check
+usage: python dev_tunnel.py setup HOSTNAME [TUNNEL_NAME]
+       python dev_tunnel.py check
        python dev_tunnel.py start PORT
        python dev_tunnel.py status
        python dev_tunnel.py stop
@@ -12,6 +13,9 @@ Only a machine that holds the tunnel's credentials can start it. They live in DE
     <name>.json       the tunnel credentials from `cloudflared tunnel create`
     tunnel.json       {"hostname": "dev.example.com", "tunnel": "<tunnel id>"}
     cloudflared.yml   cloudflared settings for this tunnel only
+
+`setup` writes them on a new machine for a tunnel that already exists (named "dev" by default), after the
+owner has run `cloudflared tunnel login`.
 
 Every start also requires Cloudflare Access in front of the hostname: a request without a login must be
 redirected to the Access sign-in page, before the tunnel starts and again once it is up.
@@ -44,7 +48,8 @@ def settings():
     files = HOME / "tunnel.json", HOME / "cert.pem", HOME / "cloudflared.yml"
     if not all(path.is_file() for path in files):
         raise Refused(f"No tunnel credentials in {HOME}. This skill only runs on its owner's machine. "
-                      "Do not log in, create a tunnel or ask for credentials.")
+                      "If you are the owner, run `cloudflared tunnel login`, then `setup` (see NEW-PC.md). "
+                      "Agents: do not log in, create a tunnel or ask for credentials.")
     config = json.loads((HOME / "tunnel.json").read_text(encoding="utf-8"))
     credentials = [path for path in HOME.glob("*.json") if path.name not in ("tunnel.json", "run.json")]
     if len(credentials) != 1:
@@ -131,6 +136,44 @@ def running():
     return run
 
 
+def find_tunnel(binary, cert, name):
+    """The id of the tunnel with this name in the account the certificate belongs to, or None."""
+    out = subprocess.run([binary, "tunnel", "--origincert", str(cert), "list", "--name", name, "--output", "json"],
+                         capture_output=True, text=True, timeout=60)
+    if out.returncode != 0:
+        raise Refused(f"cloudflared could not list tunnels with {cert}:\n" + out.stderr.strip())
+    return next((tunnel["id"] for tunnel in json.loads(out.stdout) or []), None)
+
+
+def setup(hostname, name):
+    """Fetch an existing tunnel's credentials with the owner's Cloudflare login."""
+    if all((HOME / file).is_file() for file in ("tunnel.json", "cert.pem", "cloudflared.yml")):
+        raise Refused(f"{HOME} is already set up. Run `check`. To redo it, move that folder aside first.")
+    binary = cloudflared()
+    kept, login = HOME / "cert.pem", Path.home() / ".cloudflared" / "cert.pem"
+    cert = next((path for path in (kept, login) if path.is_file()), None)
+    if not cert:
+        raise Refused("No Cloudflare login found. The owner has to run `cloudflared tunnel login` first.")
+    tunnel = find_tunnel(binary, cert, name)
+    if not tunnel:
+        raise Refused(f"No tunnel named {name} in this Cloudflare account.")
+
+    HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
+    credentials = HOME / f"{name}.json"
+    if not credentials.is_file():
+        # Output is captured and left out of errors, because it can contain the tunnel's token.
+        out = subprocess.run([binary, "tunnel", "--origincert", str(cert), "token",
+                              "--cred-file", str(credentials), tunnel], capture_output=True, timeout=60)
+        if out.returncode != 0 or not credentials.is_file():
+            raise Refused(f"cloudflared could not fetch the credentials of tunnel {name}.")
+    if cert != kept:
+        shutil.move(cert, kept)
+    for path in (kept, credentials):
+        path.chmod(0o600)
+    (HOME / "cloudflared.yml").write_text("no-autoupdate: true\n", encoding="utf-8")
+    (HOME / "tunnel.json").write_text(json.dumps({"hostname": hostname, "tunnel": tunnel}), encoding="utf-8")
+
+
 def check():
     hostname, tunnel, _ = settings()
     binary = cloudflared()
@@ -201,6 +244,9 @@ def stop():
 def main():
     action = sys.argv[1] if len(sys.argv) > 1 else ""
     try:
+        if action == "setup" and len(sys.argv) in (3, 4):
+            setup(sys.argv[2], sys.argv[3] if len(sys.argv) == 4 else "dev")
+            action = "check"
         if action == "check":
             hostname, _, _, conns = check()
             state = f"{len(conns)} active connection(s)" if conns else "not running"
