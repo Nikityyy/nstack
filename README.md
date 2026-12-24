@@ -14,7 +14,7 @@ a machine.
 
 ## Working rules
 
-[`rules/nstack.md`](rules/nstack.md) has five rules every agent follows. Claude Code imports them into `CLAUDE.md`, so
+[`rules/nstack.md`](rules/nstack.md) has six rules every agent follows. Claude Code imports them into `CLAUDE.md`, so
 they're loaded in every session. The other agents get a line that points to the file.
 
 ## Setup in T3 Code
